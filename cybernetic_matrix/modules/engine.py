@@ -2,12 +2,17 @@ import math
 import threading
 import time
 from typing import Dict
+from cybernetic_matrix.modules.chemistry import BiomimeticBlood
+from cybernetic_matrix.modules.neurogenesis import NeurogenesisMatrix
+from cybernetic_matrix.modules.fuel_cell import EnzymaticFuelCell
 
 class CompleteCyberneticEngine:
     def __init__(self, config: dict):
         self.lock = threading.Lock()
         self.is_operational = True
         self.timestamp_start = time.time()
+        self.power_grid = EnzymaticFuelCell()
+        self.kinetic_load = 0.0 # Will be updated by the physics loop
 
         # Hydraulics
         self.vascular_resistance = config["CHASSIS"]["VASCULAR_RESISTANCE"]
@@ -20,11 +25,13 @@ class CompleteCyberneticEngine:
         self.brain_oxygen_saturation = config["BIOLOGY"]["START_O2_SAT"]
         self.brain_glucose_mg_dl = config["BIOLOGY"]["START_GLUCOSE_MG_DL"]
         self.blood_ph = config["BIOLOGY"]["START_PH"]
+        self.blood = BiomimeticBlood() # Inject the engineered fluid
         self.metabolic_waste_grams = 0.002
         self.waste_threshold = config["BIOLOGY"]["WASTE_PURGE_THRESHOLD"]
         self.cellular_atp_production = 100.0
         self.neural_firing_rate_hz = config["BIOLOGY"]["BASE_FIRING_RATE_HZ"]
         self.neuro_health_index = 1.0
+        self.stem_cells = NeurogenesisMatrix()
 
     def compute_hardware_hydraulics(self):
         with self.lock:
@@ -40,38 +47,66 @@ class CompleteCyberneticEngine:
 
     def compute_biological_lifecycle(self):
         with self.lock:
-            # 1. Oxygen Saturation Simulation
-            if self.flow_rate < 48.0:
-                self.brain_oxygen_saturation = max(0.0, self.brain_oxygen_saturation - 2.0)
-            else:
-                self.brain_oxygen_saturation = min(100.0, self.brain_oxygen_saturation + 0.8)
+            # 1. Ask the engineered blood to drop oxygen based on current brain acidity
+            o2_delivery = self.blood.compute_oxygen_release(self.blood_ph, self.flow_rate)
+            self.brain_oxygen_saturation = min(100.0, self.brain_oxygen_saturation - 1.0 + o2_delivery)
 
-            # 2. Glucose Metabolism Simulation
-            glucose_consumption = 0.01 * (self.neural_firing_rate_hz / 30.0) ** 1.3
-            glucose_delivery = 0.012 * (self.flow_rate / 100.0)
-            self.brain_glucose_mg_dl += (glucose_delivery - glucose_consumption) * 8
+            # =================================================================
+            # 2. GLUCOSE METABOLISM & THE MACHINE TAX (FUEL CELL)
+            # =================================================================
+            # We massively increase base glucose delivery to survive sprint loads
+            glucose_delivery = 0.5 * (self.flow_rate / 100.0)
+            self.brain_glucose_mg_dl += glucose_delivery
+
+            # THE THEFT: The mechanical fuel cell strips electrons from the blood first
+            stolen_for_battery = self.power_grid.compute_thermodynamics(self.kinetic_load, self.brain_glucose_mg_dl)
+            self.brain_glucose_mg_dl -= stolen_for_battery
+
+            # THE BRAIN: Tries to survive on whatever sugar the machine left behind
+            glucose_consumption = 0.02 * (self.neural_firing_rate_hz / 30.0) ** 1.3
+            self.brain_glucose_mg_dl -= glucose_consumption
+
             self.brain_glucose_mg_dl = max(0.0, min(150.0, self.brain_glucose_mg_dl))
 
-            # 3. Waste & pH Balance Simulation
-            self.metabolic_waste_grams += 0.003
-            self.blood_ph = 7.40 - (self.metabolic_waste_grams * 1.2)
+            # =================================================================
+            # 3. WASTE GENERATION & NANOBOT CLEARANCE
+            # =================================================================
+            self.metabolic_waste_grams += 0.004 # Brain creates garbage
+            cleared_waste = self.blood.compute_nanobot_clearance(self.metabolic_waste_grams)
+            self.metabolic_waste_grams -= cleared_waste # Nanobots eat it
 
-            # 4. ATP Production
+            # Update pH based on remaining uncleared waste
+            self.blood_ph = 7.40 - (self.metabolic_waste_grams * 1.5)
+
+            # =================================================================
+            # 4. ATP PRODUCTION
+            # =================================================================
             if self.brain_oxygen_saturation > 85.0 and 7.35 <= self.blood_ph <= 7.45:
                 self.cellular_atp_production = min(100.0, self.cellular_atp_production + 2.0)
             else:
                 self.cellular_atp_production = max(0.0, self.cellular_atp_production - 3.5)
 
-            # 5. Health Decay Checks
-            if self.cellular_atp_production < 50.0 or self.blood_ph < 7.20:
-                self.neuro_health_index = max(0.0, self.neuro_health_index - 0.05)
-                self.neural_firing_rate_hz = max(5.0, self.neural_firing_rate_hz - 1.5)
+            # =================================================================
+            # 5. IMMORTALITY PROTOCOL (SYNAPTIC MIRRORING)
+            # =================================================================
+            # Execute RAID 1: Copy memory to new stem cell, then kill the old one
+            regen_data = self.stem_cells.execute_synaptic_mirroring(self.neural_firing_rate_hz)
 
-            # Active Waste Purge Trigger
-            if self.metabolic_waste_grams >= self.waste_threshold:
-                self.metabolic_waste_grams -= (self.metabolic_waste_grams * 0.85)
+            # If the BCI fails the data transfer and a tumor forms, brain health crashes
+            if regen_data["tumor_mass"] > 0.5:
+                self.tumor_warning = True
+                self.neuro_health_index -= 1.0
+            else:
+                self.tumor_warning = False
+                # If mass is conserved (net change is 0 or better), heal the brain
+                if regen_data["mass_fluctuation"] >= 0:
+                    self.neuro_health_index = min(100.0, self.neuro_health_index + 0.5)
 
-            if self.neuro_health_index <= 0.0 or self.brain_oxygen_saturation <= 0.0:
+            # =================================================================
+            # 6. ULTIMATE DEATH STATES (UPDATED)
+            # =================================================================
+            # The system now dies if tissue rots, oxygen fails, OR the battery runs dry.
+            if self.neuro_health_index <= 0.0 or self.brain_oxygen_saturation <= 0.0 or self.power_grid.chassis_battery_percent <= 0.0:
                 self.is_operational = False
 
     def get_telemetry_snapshot(self) -> dict:
