@@ -1,0 +1,21 @@
+{
+  "SECURITY": {
+    "SECRET_KEY": "rayen_fully_concurrent_cybernetic_core_2026",
+    "SAFE_PRESSURE_MIN": 30.0,
+    "SAFE_PRESSURE_MAX": 85.0
+  },
+  "CHASSIS": {
+    "HEIGHT_METERS": 1.75,
+    "VASCULAR_RESISTANCE": 1.35,
+    "START_PUMP_PRESSURE": 55.0,
+    "START_SUCTION_VACUUM": 10.0,
+    "FLUID_VISCOSITY": 0.85
+  },
+  "BIOLOGY": {
+    "BASE_FIRING_RATE_HZ": 30.0,
+    "START_GLUCOSE_MG_DL": 90.0,
+    "START_O2_SAT": 100.0,
+    "START_PH": 7.40,
+    "WASTE_PURGE_THRESHOLD": 0.030
+  }
+}
